@@ -44,6 +44,8 @@ A mano, clonando el repositorio en la carpeta `salt` de KLayout:
 | `tech/CIDESI_CM05/drc/` | `drc.lydrc`: deck de DRC, 170 reglas, λ = 2.5 y `SUBM` |
 | `tech/CIDESI_CM05/lvs/` | `EXT.lylvs`, `LVS.lylvs`, `PEX.lylvs`: extracción, comparación y parásitos |
 | `tech/CIDESI_CM05/macros/` | Parámetros de proceso, PCells y utilidades |
+| `tech/CIDESI_CM05/magic/` | `CIDESI_CM05_v2.tech` y `cidesi_cm05.magicrc`: tecnología de MAGIC VLSI para la extracción RC |
+| `tech/CIDESI_CM05/pymacros/` | `magic_pex.py`: netlist LVS y extracción de parásitos RC con MAGIC |
 | `tech/CIDESI_CM05/models/` | `CM05_models.lib`: modelos SPICE de MOS y pasivos |
 | `tech/CIDESI_CM05/xsection/` | `CIDESI_CM05.xs`: corte transversal del proceso |
 | `tech/CIDESI_CM05/d25/` | Vista 2.5D |
@@ -69,6 +71,44 @@ La variable del reporte se llama `output`. Con `-rd topcell=` se elige la
 celda: el deck **requiere una sola celda top**.
 
 ---
+
+### Extracción RC con MAGIC
+
+`magic_pex.py` toma la celda abierta en KLayout, la pasa a MAGIC VLSI y deja
+dos netlists junto al GDS: `<celda>_lvs.spice`, sin parásitos, y
+`<celda>_pex.spice`, con la resistencia y la capacitancia de la
+interconexión. Los archivos intermedios quedan en `<celda>_magic_work/`.
+
+Requisitos, además de KLayout:
+
+- **Windows con WSL.** La macro llama a MAGIC con `wsl.exe`; en Linux o
+  macOS no corre todavía.
+- **MAGIC 8.3.597 o más reciente** instalado dentro de WSL y disponible como
+  `magic`. Probado con la 8.3.683.
+
+Se ejecuta desde el editor de macros de KLayout, con el layout guardado como
+GDS y la tecnología `CIDESI_CM05` activa. La macro localiza el `.magicrc` del
+paquete y escribe a su lado una copia `*_local.magicrc` con las rutas de esa
+máquina; esa copia no se versiona.
+
+Pendientes conocidos:
+
+- **Las resistencias de hoja del `.tech` no son las de `CM05_process.lym`.**
+  El `.tech` conserva los valores con los que llegó:
+
+  | Capa | `.tech` de MAGIC | `CM05_process.lym` |
+  |---|---|---|
+  | Metal 1 | 0.06 Ω/□ | 0.11 Ω/□ |
+  | Metal 2 | 0.08 Ω/□ | 0.05 Ω/□ |
+  | Poly | 4500 Ω/□ | 2500 Ω/□ |
+  | N+ | 4.7 Ω/□ | 90 Ω/□ |
+  | P+ | 3.5 Ω/□ | 208 Ω/□ |
+  | Pozo N | 1191 Ω/□ | 880 Ω/□ |
+
+  Hasta alinearlos, las R que entrega MAGIC no corresponden al Manual de
+  referencia CIDESI_CM05 v1.
+- **Capas que el `.tech` no mapea:** 83/0 (`Text.drawing`) y 100/0. MAGIC las
+  reporta como `Unknown layer/datatype` al leer el GDS y las ignora.
 
 ## Estado y limitaciones
 

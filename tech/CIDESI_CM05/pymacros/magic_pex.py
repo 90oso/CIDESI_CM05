@@ -16,8 +16,10 @@ import re
 import shlex
 
 # Parámetros de extracción PEX.
-# threshold=1 mOhm + mindelay=0 hace que prácticamente todas las redes
-# entren al análisis resistivo, evitando el filtro por defecto de 10 ohmios.
+# threshold=0 + mindelay=0 hace que todas las redes entren al análisis
+# resistivo, evitando el filtro por defecto de 10 ohmios. Con Magic 8.3.683
+# el umbral debe ser 0: con cualquier otro valor, una red que solo tiene
+# puertos (sin dispositivos) no se escribe en el .res.ext.
 PEX_THRESHOLD_MOHM = 0
 PEX_MINRES_MOHM = 1000
 PEX_MINDELAY_PS = 0
@@ -126,6 +128,17 @@ def find_magicrc(pdk_dir):
         return sorted(originals)[0]
 
     return None
+
+
+def magic_sys_dir(magicrc_path):
+    """
+    Carpeta donde Magic debe buscar el .tech: la del propio .magicrc.
+
+    'path sys' no busca en subcarpetas. En el paquete instalado el .tech
+    vive en tech/<tecnologia>/magic/, no en la raíz del paquete, así que
+    apuntar a la raíz deja a Magic sin tecnología ("Could not find file").
+    """
+    return os.path.dirname(magicrc_path)
 
 
 def fix_magicrc(original_path, pdk_dir_safe_wsl):
@@ -611,7 +624,8 @@ def main():
     # --------------------------------------------------------
     # Rutas WSL seguras
     # --------------------------------------------------------
-    pdk_dir_wsl = to_wsl_path(pdk_dir)
+    magic_dir = magic_sys_dir(magicrc_original)
+    pdk_dir_wsl = to_wsl_path(magic_dir)
     pdk_dir_safe_wsl = ensure_wsl_path_without_spaces(pdk_dir_wsl)
 
     magicrc = fix_magicrc(
@@ -644,7 +658,8 @@ def main():
 
     print(f"[Magic PEX] Celda: {cell_name}")
     print(f"[Magic PEX] PDK_DIR detectado: {pdk_dir}")
-    print(f"[Magic PEX] PDK_DIR WSL seguro: {pdk_dir_safe_wsl}")
+    print(f"[Magic PEX] Carpeta de Magic (.tech): {magic_dir}")
+    print(f"[Magic PEX] Carpeta de Magic en WSL: {pdk_dir_safe_wsl}")
     print(f"[Magic PEX] magicrc original: {magicrc_original}")
     print(f"[Magic PEX] magicrc usado: {magicrc}")
 
