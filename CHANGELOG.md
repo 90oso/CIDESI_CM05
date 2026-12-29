@@ -9,9 +9,13 @@ Las versiones corresponden a los tags `vX.Y` del repositorio.
 
 Integración inicial con MAGIC VLSI para extraer parásitos RC.
 
-- **`tech/CIDESI_CM05/pymacros/magic_pex.py`**: macro de KLayout que genera
-  el netlist LVS y el netlist con R y C de interconexión de la celda abierta,
-  llamando a MAGIC por WSL. Requiere MAGIC 8.3.597 o más reciente.
+- **`tech/CIDESI_CM05/pymacros/magic_pex.py`** (versión 14): macro de
+  KLayout que genera el netlist LVS y el netlist con R y C de interconexión
+  de la celda abierta. Llama a MAGIC directamente en Linux y por WSL en
+  Windows. Comprueba que MAGIC sea 8.3.597 o más reciente antes de la
+  extracción RC, regenera la copia `*_local.magicrc` en cada ejecución y
+  deja el registro `pex_run.json` en la carpeta de trabajo. Probada en
+  Linux; en Windows con WSL está pendiente de probar con esta versión.
 - **`tech/CIDESI_CM05/magic/`**: `CIDESI_CM05_v2.tech` y
   `cidesi_cm05.magicrc`. Los MOS se extraen con los nombres de modelo del
   paquete, `CIDNMOS` y `CIDPMOS`.

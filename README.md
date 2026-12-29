@@ -81,15 +81,30 @@ interconexión. Los archivos intermedios quedan en `<celda>_magic_work/`.
 
 Requisitos, además de KLayout:
 
-- **Windows con WSL.** La macro llama a MAGIC con `wsl.exe`; en Linux o
-  macOS no corre todavía.
-- **MAGIC 8.3.597 o más reciente** instalado dentro de WSL y disponible como
-  `magic`. Probado con la 8.3.683.
+- **Linux, o Windows con WSL.** En Linux la macro llama a MAGIC
+  directamente; en Windows lo hace con `wsl.exe` y convierte las rutas.
+- **MAGIC 8.3.597 o más reciente** disponible como `magic` (en Windows,
+  dentro de WSL). Con una versión anterior la macro genera el netlist LVS,
+  no ejecuta la extracción RC y lo avisa.
 
 Se ejecuta desde el editor de macros de KLayout, con el layout guardado como
 GDS y la tecnología `CIDESI_CM05` activa. La macro localiza el `.magicrc` del
 paquete y escribe a su lado una copia `*_local.magicrc` con las rutas de esa
-máquina; esa copia no se versiona.
+máquina; la regenera en cada ejecución y no se versiona.
+
+Cada ejecución deja además `<celda>_magic_work/pex_run.json`: versión de
+MAGIC y de la macro, huellas SHA-256 del GDS, del `.tech` y del `.magicrc`,
+parámetros de extracción, código de retorno y conteo de dispositivos de cada
+netlist. Sirve para saber con qué se obtuvo un resultado y repetirlo.
+
+Estado de las pruebas de la versión 14 de la macro:
+
+- **Linux:** probada en Ubuntu 24.04 con KLayout 0.28.16 y MAGIC 8.3.683.
+  Celda `FFD` de `CM05_celdas.gds`: LVS con 38 MOS; PEX con 38 MOS, 141 R y
+  171 C, sin resistencias negativas.
+- **Windows con WSL:** todavía sin ejecutar con esta versión. La versión
+  anterior de la macro sí se usó en Windows; el camino de Windows de la 14
+  solo se comprobó simulando `wsl.exe` en Linux.
 
 Pendientes conocidos:
 
