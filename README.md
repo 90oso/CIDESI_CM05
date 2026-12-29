@@ -102,6 +102,8 @@ Estado de las pruebas de la versión 14 de la macro:
 - **Linux:** probada en Ubuntu 24.04 con KLayout 0.28.16 y MAGIC 8.3.683.
   Celda `FFD` de `CM05_celdas.gds`: LVS con 38 MOS; PEX con 38 MOS, 141 R y
   171 C, sin resistencias negativas.
+  Celda con dos instancias de un inversor de tres estados: 20 MOS en LVS,
+  contando las instancias, y 20 MOS, 66 R y 90 C en PEX.
 - **Windows con WSL:** todavía sin ejecutar con esta versión. La versión
   anterior de la macro sí se usó en Windows; el camino de Windows de la 14
   solo se comprobó simulando `wsl.exe` en Linux.

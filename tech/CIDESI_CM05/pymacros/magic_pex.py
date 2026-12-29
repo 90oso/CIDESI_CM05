@@ -654,7 +654,60 @@ def file_ok(path):
         return False
 
 
-def inspect_spice(spice_path):
+def count_mos_hierarchical(spice_path, top_cell):
+    """
+    Número de transistores de la celda superior contando los de las celdas
+    que instancia. El netlist LVS conserva la jerarquía (una definición
+    .subckt por celda y una línea X por instancia), mientras que el netlist
+    PEX es plano; contar solo las líneas M no permite compararlos.
+    Devuelve None si el netlist no define la celda superior.
+    """
+    subckts = {}
+    current = None
+
+    try:
+        with open(spice_path, "r", encoding="utf-8", errors="replace") as f:
+            joined = []
+            for raw_line in f:
+                line = raw_line.strip()
+                if line.startswith("+") and joined:
+                    joined[-1] += " " + line[1:].strip()
+                elif line:
+                    joined.append(line)
+    except OSError:
+        return None
+
+    for line in joined:
+        parts = line.split()
+        low = parts[0].lower()
+
+        if low == ".subckt" and len(parts) >= 2:
+            current = parts[1]
+            subckts[current] = {"mos": 0, "instances": []}
+        elif low == ".ends":
+            current = None
+        elif current is not None and low[0] == "m":
+            subckts[current]["mos"] += 1
+        elif current is not None and low[0] == "x":
+            names = [p for p in parts[1:] if "=" not in p]
+            if names:
+                subckts[current]["instances"].append(names[-1])
+
+    if top_cell not in subckts:
+        return None
+
+    def total(name, path):
+        if name not in subckts or name in path:
+            return 0
+        cell = subckts[name]
+        return cell["mos"] + sum(
+            total(child, path + [name]) for child in cell["instances"]
+        )
+
+    return total(top_cell, [])
+
+
+def inspect_spice(spice_path, top_cell=None):
     """
     Cuenta dispositivos y detecta resistencias negativas.
     Retorna un dict aun si el archivo no existe.
@@ -662,6 +715,7 @@ def inspect_spice(spice_path):
     result = {
         "exists": False,
         "mos": 0,
+        "mos_total": 0,
         "resistors": 0,
         "capacitors": 0,
         "negative_resistors": 0,
@@ -702,6 +756,13 @@ def inspect_spice(spice_path):
 
     except OSError as e:
         log(f"[Magic PEX] No se pudo analizar SPICE: {e}")
+
+    result["mos_total"] = result["mos"]
+
+    if top_cell:
+        expanded = count_mos_hierarchical(spice_path, top_cell)
+        if expanded is not None:
+            result["mos_total"] = expanded
 
     return result
 
@@ -828,7 +889,7 @@ def print_spice_summary(label, spice_path, info):
     log(f"[Magic PEX] ===== RESUMEN {label} =====")
     log(f"[Magic PEX] Archivo: {spice_path}")
     log(f"[Magic PEX] Existe: {info['exists']}")
-    log(f"[Magic PEX] MOS: {info['mos']}")
+    log(f"[Magic PEX] MOS: {info['mos_total']}")
     log(f"[Magic PEX] Resistencias: {info['resistors']}")
     log(f"[Magic PEX] Capacitores: {info['capacitors']}")
     log(
@@ -895,6 +956,7 @@ def flow_record(run, success, reasons, out_spice, info, diagnosis):
         "netlist": file_record(out_spice),
         "conteos": {
             "mos": info["mos"],
+            "mos_con_jerarquia": info["mos_total"],
             "resistencias": info["resistors"],
             "capacitancias": info["capacitors"],
             "resistencias_negativas": info["negative_resistors"],
@@ -925,7 +987,7 @@ def run_lvs(ctx, paths, magicrc):
     run = run_magic(script, magicrc, paths["lvs_dir"], "lvs")
     print_magic_output("LVS", run)
 
-    info = inspect_spice(out_lvs)
+    info = inspect_spice(out_lvs, cell_name)
     success, reasons = evaluate_lvs(run["rc"], out_lvs)
     diagnosis = None
 
@@ -936,6 +998,9 @@ def run_lvs(ctx, paths, magicrc):
 
     log(
         f"[Magic PEX] LVS: {'OK' if success else 'FALLO'} -> {out_lvs}"
+    )
+    log(
+        f"[Magic PEX] MOS en LVS (con jerarquía): {info['mos_total']}"
     )
 
     return flow_record(run, success, reasons, out_lvs, info, diagnosis)
@@ -970,7 +1035,7 @@ def run_pex(ctx, paths, magicrc):
         f"{'EXISTE' if file_ok(res_ext) else 'FALTA'} -> {res_ext}"
     )
 
-    info = inspect_spice(out_pex)
+    info = inspect_spice(out_pex, cell_name)
     print_spice_summary("PEX", out_pex, info)
 
     success, reasons = evaluate_pex(
@@ -1117,10 +1182,13 @@ def run_extraction():
 
         both_ok = lvs["exito"] and pex["exito"]
 
-        if both_ok and pex["conteos"]["mos"] != lvs["conteos"]["mos"]:
+        n_lvs = lvs["conteos"]["mos_con_jerarquia"]
+        n_pex = pex["conteos"]["mos_con_jerarquia"]
+
+        if both_ok and n_pex != n_lvs:
             warnings.append(
                 "el número de transistores difiere entre LVS "
-                f"({lvs['conteos']['mos']}) y PEX ({pex['conteos']['mos']})"
+                f"({n_lvs}) y PEX ({n_pex})"
             )
 
     # 7. Reporte y registro
